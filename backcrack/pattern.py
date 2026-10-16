@@ -15,14 +15,15 @@ from backcrack import disc
 
 def render_pattern(pattern: str, tokens: dict) -> Optional[str]:
     """Substitutes every %key% in pattern for tokens[key]. Returns None if a
-    %word% is still standing afterwards - the caller treats that exactly
+    %word% is still standing afterwards, or nothing's left of it but slashes
+    (an empty pattern, or every token empty) - the caller treats that exactly
     like a label that didn't parse: file the disc under UNSORTED/ instead
-    of guessing.
+    of guessing, never into the library's own top folder.
     """
     rendered = pattern
     for k, v in tokens.items():
         rendered = rendered.replace(f"%{k}%", v)
-    if re.search(r"%[^%]*%", rendered):
+    if re.search(r"%[^%]*%", rendered) or not rendered.strip(" /"):
         return None
     return rendered
 

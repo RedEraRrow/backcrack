@@ -20,6 +20,9 @@ class ReconcileTest(unittest.TestCase):
     def setUp(self):
         self.before = (cfg.LIBRARY, cfg.LABELS_MAP, sort.SORTLOG)
         self.patches = [
+            # The folder patterns as shipped, whatever this machine's settings.env says.
+            patch.object(cfg, "PATTERN_VIDEO", "Season %season%/Disc %disc%"),
+            patch.object(cfg, "PATTERN_AUDIO", "%artist%/%album%"),
             patch.object(sort, "notify", lambda *a, **k: None),
             patch.object(sort, "ps_listing", lambda: self.ps),
             patch.object(sort, "_files_open", lambda d: self.open_files),
@@ -113,6 +116,14 @@ class ReconcileTest(unittest.TestCase):
         self.assertEqual((self.target / "source" / "t1.mkv").read_text(), "rip")
         self.assertFalse(self.src.exists())
         self.assertIn(f"dest={self.target}\n", (cfg.QUEUE / LABEL).read_text())
+
+
+    def test_an_empty_pattern_leaves_the_disc_unsorted(self):
+        self.disc(self.src, {"source/t1.mkv": "rip"})
+        with patch.object(cfg, "PATTERN_VIDEO", ""):
+            sort.reconcile()
+        self.assertTrue((self.src / "source" / "t1.mkv").exists())       # not merged into the library's top
+        self.assertFalse((cfg.LIBRARY / "source").exists())
 
 
 if __name__ == "__main__":
