@@ -31,11 +31,15 @@ class ApplyTest(unittest.TestCase):
                         patch.dict(cfg._FILE_SETTINGS, clear=True)]
         for p in self.patches:
             p.start()
-        self.before = {n: getattr(cfg, n) for n in ("ENCODE_JOBS", "NOTIFY_ENCODES", "DEINTERLACE_ARGS")}
+        self.before = {n: getattr(cfg, n) for n in ("ENCODE_JOBS", "NOTIFY_ENCODES", "DEINTERLACE_ARGS",
+                                                    "THEME", "ACCENT", "ACCENT2")}
 
     def tearDown(self):
         for n, v in self.before.items():
             setattr(cfg, n, v)
+        from backbone import ui
+        ui.set_terminal_accents(cfg.ACCENT, cfg.ACCENT2)
+        ui.set_theme(cfg.THEME)
         for p in self.patches:
             p.stop()
 
@@ -47,6 +51,14 @@ class ApplyTest(unittest.TestCase):
                          (3, True, ["--comb-detect", "--decomb"]))
         self.assertEqual(self.file.read_text().splitlines(),
                          ["ENCODE_JOBS=3", "NOTIFY_ENCODES=1", "DEINTERLACE_ARGS=--comb-detect --decomb"])
+
+    def test_terminals_accent_is_used_at_once(self):
+        from backbone import ui
+        settings.apply("THEME", "terminal")
+        settings.apply("ACCENT", "bright blue")
+        self.assertEqual(ui.Colors.ACCENT, ui.TERMINAL_ACCENTS["bright blue"][1])
+        settings.apply("THEME", "amber")                                    # a fixed theme keeps its own
+        self.assertEqual(ui.Colors.ACCENT, ui.theme_codes("amber")["ACCENT"])
 
     def test_every_row_has_a_value_to_show(self):
         for name in settings._ROWS:

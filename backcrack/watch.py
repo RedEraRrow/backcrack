@@ -17,14 +17,13 @@ import threading
 import time
 from pathlib import Path
 
-from backbone.nav import NAV_STACK
 from backbone import keys
 from backbone.log import log as diag
 from backbone.prompt.chrome import chrome_room
 from backbone.prompt.core import border_right, box_lines, run_dashboard
 from backbone.ui import (
     Colors as C, content_width, dir_size_kb, human_gb, progress_cells, rate_of_change,
-    sparkline, spinner, truncate_text, visual_len,
+    sparkline, truncate_text, visual_len,
 )
 from backcrack import config as cfg
 from backcrack.disc import CD_1X_BPS, DISC_BYTES_FILE, DVD_1X_BPS
@@ -40,12 +39,9 @@ WINDOW = cfg.WINDOW
 ACTIVE_S = cfg.ACTIVE_S
 FALLBACK_KB = cfg.FALLBACK_KB
 
-# Restrained palette: PRIMARY marks whatever is active, finished or counted,
-# FAIL is red whatever the accent colour is, and everything else is weight
-# and brightness (bold, dim, white) rather than hue.
+# Restrained palette: the theme's OK and ERROR for rips that finished or
+# failed; everything else is the terminal's own text, bold or dim.
 R, B, DIM = C.RESET, C.BOLD, C.DIM
-TXT, MUTE = C.WHITE, C.DIM
-PRIMARY, FAIL = C.PRIMARY, C.RED
 
 
 # ---- per-dest live state (in memory) ---------------------------------------
@@ -209,14 +205,14 @@ def _overview_lines(log_lines: list, ripped: int, inner: int) -> list:
     if TOTAL_DISCS > 0:
         pct = min(100, ripped * 100 // TOTAL_DISCS)
         count = f" {B}{ripped}{R}/{TOTAL_DISCS}"
-        tail = _first_fitting([f"{count}  {TXT}{pct}%{R}  {MUTE}{_eta(log_lines, ripped)}{R}",
-                               f"{count}  {TXT}{pct}%{R}", count], inner - 7 - 4)
+        tail = _first_fitting([f"{count}  {pct}%{R}  {DIM}{_eta(log_lines, ripped)}{R}",
+                               f"{count}  {pct}%{R}", count], inner - 7 - 4)
         bw = max(4, min(40, inner - 7 - visual_len(tail)))
-        discs = f"{MUTE}Discs{R}  {progress_cells(pct / 100, bw)}{tail}"
+        discs = f"{DIM}Discs{R}  {progress_cells(pct / 100, bw)}{tail}"
     else:
-        discs = f"{MUTE}Discs{R}  {TXT}{ripped} ripped{R}"
-    free = f"{MUTE}Disk{R}   {TXT}{disk_free(cfg.LIBRARY)} free{R}"
-    disk = _first_fitting([f"{free}   {MUTE}library{R} {TXT}{human_gb(dir_size_kb(cfg.LIBRARY))} GB{R}", free], inner)
+        discs = f"{DIM}Discs{R}  {ripped} ripped{R}"
+    free = f"{DIM}Disk{R}   {disk_free(cfg.LIBRARY)} free{R}"
+    disk = _first_fitting([f"{free}   {DIM}library{R} {human_gb(dir_size_kb(cfg.LIBRARY))} GB{R}", free], inner)
     return [discs, disk]
 
 
@@ -270,8 +266,8 @@ def _ripping_lines(now: float, ps_out: str, inner: int) -> list:
     for label, dv, pct, gb, tot_gb, rate_s, spark in rows:
         nm = truncate_text(label, w1, front=True)
         lines.append(
-            f"{B}{nm:<{w1}}{R} {DIM}{dv:<{w2}}{R} {progress_cells(pct / 100, bw)} {TXT}{pct:>3}%{R} "
-            f"{TXT}{gb:>{w3}}{R}{MUTE}/{tot_gb:<{w4}} GB{R}  {TXT}{rate_s:>{w5}}{R} {DIM}{spark}{R}"
+            f"{B}{nm:<{w1}}{R} {DIM}{dv:<{w2}}{R} {progress_cells(pct / 100, bw)} {pct:>3}%{R} "
+            f"{gb:>{w3}}{R}{DIM}/{tot_gb:<{w4}} GB{R}  {rate_s:>{w5}}{R} {DIM}{spark}{R}"
         )
     return lines
 
@@ -285,7 +281,7 @@ def _encoding_lines(ps_out: str, inner: int) -> list:
         return [f"{DIM}idle{R}"]
     ew = max(8, min(inner - 6 - 8, max(len(n) for n, _ in rows)))
     bw = max(4, inner - 6 - ew)
-    return [f"{TXT}{truncate_text(name, ew, front=True):<{ew}}{R} {progress_cells(pct / 100, bw)} {TXT}{pct:>3}%{R}"
+    return [f"{truncate_text(name, ew, front=True):<{ew}}{R} {progress_cells(pct / 100, bw)} {pct:>3}%{R}"
             for name, pct in rows]
 
 
@@ -294,15 +290,13 @@ def _recent_lines(log_lines: list, inner: int) -> list:
         return [f"{DIM}nothing yet{R}"]
     lines = []
     for ln in log_lines[-5:]:
-        color = MUTE
+        color = DIM
         if "OK    " in ln:
-            color = PRIMARY
+            color = C.OK
         elif "FAIL  " in ln:
-            color = FAIL
+            color = C.ERROR
         elif "START " in ln:
-            color = TXT
-        elif "SKIP  " in ln:
-            color = DIM
+            color = ""
         lines.append(f"{color}{truncate_text(ln[11:], inner)}{R}")
     return lines
 
@@ -321,13 +315,12 @@ def render() -> list:
         _folder_counts.clear()
         _folder_counts.update(class_file_counts())
     counts = " · ".join([f"queue {queued}", f"done {encd}", *(f"{f} {n}" for f, n in _folder_counts.items())])
-    clock = f"{spinner(FRAMES)} {time.strftime('%H:%M:%S')}"
     ps_out = ps_listing()   # once per frame: reused for every disc and encode below
     log_lines = cfg.RIPLOG.read_text().splitlines() if cfg.RIPLOG.exists() else []
     FRAMES += 1
 
     return _stack([
-        (2, f"backcrack · {cfg.LIBRARY.name} · {cfg.RIP_MODE}", border_right(clock, True),
+        (2, f"backcrack · {cfg.LIBRARY.name} · {cfg.RIP_MODE}", border_right(None, True),
          _overview_lines(log_lines, ripped, inner), False),
         (0, "Ripping", "", _ripping_lines(now, ps_out, inner), False),
         (1, "Encoding", border_right(counts, None), _encoding_lines(ps_out, inner), False),
@@ -356,7 +349,6 @@ def _prompt_stop_daemons() -> None:
 
 
 def main() -> None:
-    NAV_STACK.clear()       # one screen: nothing to say where you are
     if os.environ.get("ONESHOT"):
         print("\n".join(render()))
         return

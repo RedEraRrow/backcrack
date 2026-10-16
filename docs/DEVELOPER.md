@@ -102,11 +102,11 @@ two:
 
 ## Style rules
 
-- No emoji, no decorative colour. `watch.py` uses two colours: backbone's
-  `PRIMARY` for progress and finished rips, and `RED` for `FAIL` lines,
-  whatever `ACCENT` is set to. Everything else is weight and brightness
-  (bold, dim, white). Colour switches itself off when not writing to a
-  terminal (`NO_COLOR=1`, or piped output).
+- No emoji, no decorative colour. Colours are the theme's roles, never a
+  hue: `watch.py` uses `OK` for finished rips and `ERROR` for failed ones,
+  and its progress bars are backbone's (`STRONG`). Everything else is the
+  terminal's own text, bold or dim. Colour switches itself off when not
+  writing to a terminal (`NO_COLOR=1`, or piped output).
 - `watch` draws through backbone like every back* screen: each section in
   a `box_lines` box, the hint bar as chrome under them (`run_dashboard`'s
   `hints`), small windows handled by backbone. A box that doesn't fit isn't

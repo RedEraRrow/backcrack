@@ -11,7 +11,8 @@ from backcrack import config as cfg
 from backcrack.common import find_daemons
 
 # (section, [(setting, kind, label, note)]). kind is "path", "text", "int",
-# "bool", "classes", "accent", or a dict of a fixed set of values → labels.
+# "bool", "classes", "theme", "accent" (one of Terminal's), or a dict of a
+# fixed set of values → labels.
 # note says what to type, above the field.
 SECTIONS = [
     ("Library", [
@@ -47,7 +48,9 @@ SECTIONS = [
         ("LAUNCH_WATCH", "bool", "watch", ""),
     ]),
     ("Appearance", [
-        ("ACCENT", "accent", "Accent colour", ""),
+        ("THEME", "theme", "Theme", ""),
+        ("ACCENT", "accent", "Accent", ""),
+        ("ACCENT2", "accent", "Second accent", ""),
     ]),
     ("Diagnostics", [
         ("DEBUG", "bool", "Diagnostics log", ""),
@@ -56,7 +59,7 @@ SECTIONS = [
 _ROWS = {name: (kind, label, note) for _section, rows in SECTIONS for name, kind, label, note in rows}
 _TOGGLES = {name for name, (kind, _l, _n) in _ROWS.items() if kind == "bool"}
 _LEAST = {"MIN_TITLE_S": 0}            # every other number is at least 1
-_WATCH_ONLY = {"ACCENT", "LAUNCH_RIPD", "LAUNCH_ENCD", "LAUNCH_SORTD", "LAUNCH_WATCH"}
+_WATCH_ONLY = {"THEME", "ACCENT", "ACCENT2", "LAUNCH_RIPD", "LAUNCH_ENCD", "LAUNCH_SORTD", "LAUNCH_WATCH"}
 # The key groups of the screens backcrack opens: watch, and the lists, searches
 # and questions of this screen. Key bindings lists only these.
 _KEY_SCOPES = ["watch", "global", "list", "search", "confirm"]
@@ -82,17 +85,20 @@ def shown_value(name: str):
     v = getattr(cfg, name)
     if kind == "bool":
         return prompt.state_glyph(v)
+    if kind == "theme":
+        return prompt.theme_sample(v) + ["  " + ui.THEMES.get(v, ui.THEMES[ui.DEFAULT_THEME])]
     if kind == "accent":
-        return prompt.accent_swatch(v) + ["  " + ui.accent_label(v)]
+        label, code = ui.TERMINAL_ACCENTS.get(v) or ui.TERMINAL_ACCENTS[ui.DEFAULT_ACCENTS[name == "ACCENT2"]]
+        return [(f"{code}{label}{ui.C.RESET}", 'normal')] if ui.C.RESET else label
     if isinstance(kind, dict):
         return kind.get(v, v)
     if kind == "path":
         return str(v).replace(str(Path.home()), "~", 1)
     if kind == "classes":
-        return ", ".join(f"{c.name} {c.min_s // 60}-{c.max_s // 60} min" for c in v) or "none"
+        return ", ".join(f"{c.name} {c.min_s // 60}-{c.max_s // 60} min" for c in v) or ui.stand_in("none")
     if name == "MIN_TITLE_S":
         return f"{v}s"
-    return saved_value(name) or "none"
+    return saved_value(name) or ui.stand_in("none")
 
 
 def classes_problem(spec: str):
@@ -126,8 +132,10 @@ def apply(name: str, new: str) -> None:
         setattr(cfg, name, int(new))
     else:
         setattr(cfg, name, new)
-    if name == "ACCENT":
-        ui.set_accent(new)
+    if name == "THEME":
+        ui.set_theme(new)
+    elif name in ("ACCENT", "ACCENT2"):
+        ui.set_terminal_accents(cfg.ACCENT, cfg.ACCENT2)
     elif name == "DEBUG":
         log_setup(cfg.DEBUG)
 
@@ -148,8 +156,11 @@ def _edit(name: str) -> None:
     question = f"{label} · {note}" if note else label     # the note gives way first when narrow
     if kind == "bool":
         new = "0" if getattr(cfg, name) else "1"
+    elif kind == "theme":
+        prompt.pick_theme(cfg.THEME, lambda v: apply(name, v))
+        return
     elif kind == "accent":
-        prompt.pick_accent(label, cfg.ACCENT, lambda v: apply(name, v))
+        prompt.pick_terminal_accent(label, getattr(cfg, name), lambda v: apply(name, v))
         return
     elif isinstance(kind, dict):
         new = prompt.pick_option("", kind, getattr(cfg, name), label)
@@ -209,7 +220,9 @@ def open_settings() -> None:
         choices = []
         for section, rows in SECTIONS:
             choices.append(prompt.separator(section))
-            for name, _kind, label, _note in rows:
+            for name, kind, label, _note in rows:
+                if kind == "accent" and cfg.THEME != ui.DEFAULT_THEME:
+                    continue                       # a fixed theme has its own accents
                 choices.append(prompt.Choice(title=label, value=name, cells=[label, shown_value(name)]))
             if section == "Library":
                 n = len(_unsorted())
@@ -220,7 +233,7 @@ def open_settings() -> None:
                 choices.append(prompt.Choice(title="[?] help toggle", value="__help__",
                                              cells=["[?] help toggle", prompt.state_glyph(prompt.help_toggle_shown())]))
                 choices.append(prompt.Choice(title="Key bindings…", value="__keys__",
-                                             cells=["Key bindings…", f"{changed} changed" if changed else "default"]))
+                                             cells=["Key bindings…", f"{changed} changed" if changed else ui.stand_in("default")]))
 
         choice = prompt.select("", choices=choices, columns=prompt.SETTINGS_COLUMNS,
                                header=prompt.PanelTitle("Settings"),

@@ -269,7 +269,8 @@ The ones not covered elsewhere in this README:
 | `MKVCON`, `HBCLI`, `CDPARANOIA`, `FLAC`, `FFMPEG` | found on PATH (MakeMKV at `/Applications/MakeMKV.app`) | tool paths |
 | `NOTIFY_ENCODES` | `0` | also push when a disc finishes encoding |
 | `DEBUG` | `0` | the diagnostics log, `backcrack.log` in your config directory: what failed quietly (a MusicBrainz lookup, a HandBrake scan, a crashed rip) and why |
-| `ACCENT` | `green` | the accent colour: `green`, `red`, `yellow`, `blue`, `magenta`, `cyan` (your terminal's own), `amber`, `coral`, `rose`, `lavender`, `sky`, `mint`, or `#RRGGBB` |
+| `THEME` | `terminal` | the colours: `terminal` (your terminal's own, so it follows its theme, light or dark), or a classic that recolours the whole of `watch`, put back when it closes: `teletext`, `matrix`, `amber`, `dos`, `basic`, `pocket` or `contrast` |
+| `ACCENT`, `ACCENT2` | `green`, `cyan` | Terminal's accent (the cursor, key letters) and second accent (titles): `green`, `red`, `yellow`, `blue`, `magenta`, `cyan`, or `bright green` and so on, your terminal's own colours. The fixed themes have their own |
 | `WATCH_INTERVAL` | `1` | seconds between `watch` refreshes |
 | `SORT_INTERVAL` | `5` | seconds between `sortd` passes |
 | `TOTAL_DISCS` | `0` | discs `LIBRARY` is to hold, counting the ones already in it; shows a progress bar and ETA in `watch` (0 hides them). The ETA is the pace of the last ten discs, leaving out breaks of three hours or more |

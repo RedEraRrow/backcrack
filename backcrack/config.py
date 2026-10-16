@@ -223,10 +223,15 @@ PATTERN_AUDIO = _env("PATTERN_AUDIO", "%artist%/%album%")
 # on. A failed disc is deliberately left in the drive so it retries itself.
 MAX_RETRIES = _env_int("MAX_RETRIES", 3)
 
-# The accent colour of every screen (backbone.ui.ACCENT_PRESETS key or
-# "#RRGGBB"), applied here once so each tool gets it by importing config.
-ACCENT = _env("ACCENT", "green")
-_ui.set_accent(ACCENT)
+# The theme of every screen (a backbone.ui.THEMES key), and Terminal's two
+# accents (backbone.ui.TERMINAL_ACCENTS names: the terminal's own colours),
+# applied here once so each tool gets them by importing config. An ACCENT
+# from before themes that isn't one of those is the default.
+THEME = _env("THEME", _ui.DEFAULT_THEME)
+ACCENT = _env("ACCENT", _ui.DEFAULT_ACCENTS[0])
+ACCENT2 = _env("ACCENT2", _ui.DEFAULT_ACCENTS[1])
+_ui.set_terminal_accents(ACCENT, ACCENT2)
+_ui.set_theme(THEME)
 
 # backbone's diagnostics log, CONFIG_DIR/backcrack.log: what failed quietly
 # (a lookup, a scan, a crashed rip thread) and why. Every process writes it.
