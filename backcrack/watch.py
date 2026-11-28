@@ -22,7 +22,7 @@ from backbone.log import log as diag
 from backbone.prompt.chrome import chrome_room
 from backbone.prompt.core import border_right, box_lines, run_dashboard
 from backbone.ui import (
-    Colors as C, content_width, dir_size_kb, human_gb, progress_cells, rate_of_change,
+    Colors as C, content_width, dir_size_kb, human_gb, plural, progress_cells, rate_of_change,
     sparkline, truncate_text, visual_len,
 )
 from backcrack import config as cfg
@@ -30,7 +30,7 @@ from backcrack.disc import CD_1X_BPS, DISC_BYTES_FILE, DVD_1X_BPS
 from backcrack.encode import PART
 from backbone.files import count_entries, disk_free
 from backbone.procs import ps_listing
-from backcrack.common import class_file_counts, stop_daemons
+from backcrack.common import class_file_counts, problem_lines, stop_daemons
 from backcrack.settings import open_settings
 
 TOTAL_DISCS = cfg.TOTAL_DISCS
@@ -146,9 +146,16 @@ def hb_pct(log_path: Path) -> int:
 FRAMES = 0
 
 
+_problems_seen = [0]            # counted once a frame, so the hint can say so
+
+
 def _hints() -> list:
-    return [(keys.label("watch.quit", first=True), "quit"),
-            (keys.label("watch.settings", first=True), "settings")]
+    hints = [(keys.label("watch.quit", first=True), "quit"),
+             (keys.label("watch.settings", first=True), "settings")]
+    if _problems_seen[0]:
+        hints.append((keys.label("watch.problems", first=True),
+                      plural(_problems_seen[0], "problem")))
+    return hints
 
 
 def _stack(boxes: list, room: int, width: int) -> list:
@@ -317,6 +324,7 @@ def render() -> list:
     counts = " · ".join([f"queue {queued}", f"done {encd}", *(f"{f} {n}" for f, n in _folder_counts.items())])
     ps_out = ps_listing()   # once per frame: reused for every disc and encode below
     log_lines = cfg.RIPLOG.read_text().splitlines() if cfg.RIPLOG.exists() else []
+    _problems_seen[0] = len(problem_lines())
     FRAMES += 1
 
     return _stack([
@@ -331,13 +339,25 @@ def render() -> list:
 keys.define("watch", "Watch", [
     ("quit", ("q", "Q"), "close the watcher"),
     ("settings", ("s", "S"), "settings"),
+    ("problems", ("p", "P"), "what has gone wrong"),
 ])
+
+
+def _show_problems() -> None:
+    from backbone.prompt import show_lines   # deferred: large module, only needed here
+    lines = problem_lines()
+    _problems_seen[0] = len(lines)
+    about = ("newest first \u00b7 rip, encode and the daemons' own warnings" if cfg.DEBUG else
+             "newest first \u00b7 rip and encode \u00b7 Diagnostics is off, so no detail from the daemons")
+    show_lines("What has gone wrong", lines, about)
 
 
 def _on_key(key: str) -> None:
     if keys.pressed(key, "watch.settings"):
         open_settings()
         _folder_counts.clear()          # the duration classes may have changed
+    elif keys.pressed(key, "watch.problems"):
+        _show_problems()
 
 
 def _prompt_stop_daemons() -> None:

@@ -60,7 +60,8 @@ def load_episode_map() -> dict:
 
 
 def safe(title: str) -> str:
-    return title.replace("/", "-").replace(":", " -")
+    from backbone.files import safe_filename
+    return safe_filename(title)
 
 
 FEATURETTES = "featurettes"   # a Jellyfin/Kodi-recognised extras type - "extras" itself isn't one

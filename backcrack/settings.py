@@ -143,7 +143,7 @@ def apply(name: str, new: str) -> None:
 def _saved_note(name: str) -> str:
     """What the toast adds: where the log goes, or that running daemons need restarting."""
     if name == "DEBUG" and cfg.DEBUG:
-        return f", writing to {log_path()}"
+        return f", writing to {log_path().parent}"
     running = [d for d in ("ripd", "encd", "sortd") if find_daemons(d)]
     if running and name not in _WATCH_ONLY:
         return f" · restart {', '.join(running)} to use it"
@@ -168,8 +168,8 @@ def _edit(name: str) -> None:
         new = prompt.path(question, default=saved_value(name))
     elif kind == "int":
         least = _LEAST.get(name, 1)
-        new = prompt.text(question, default=saved_value(name), allow=lambda t: t == "" or t.isdigit(),
-                          check=lambda t: None if t.isdigit() and int(t) >= least else f"a whole number, {least} or more")
+        stepped = prompt.number_field(question, value=int(saved_value(name) or least), minimum=least)
+        new = None if stepped is None else str(stepped)
     elif kind == "classes":
         new = prompt.text(question, default=saved_value(name), check=classes_problem)
     else:
